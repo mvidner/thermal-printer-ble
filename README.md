@@ -47,6 +47,10 @@ That's why even the Pillow dependency is optional.
 
 ## Protocol
 
+See [Protocol.md](Protocol.md) for a description. The [protocol/](protocol)
+directory has a btsnoop log of a communication that is the base of most of the
+findings.
+
 ## License
 
 MIT
