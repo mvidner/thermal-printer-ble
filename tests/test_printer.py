@@ -133,3 +133,27 @@ def test_stall():
 
     with pytest.raises(PrinterError, match="stopped responding"):
         run(scenario())
+
+
+def print_job(client: FakePrinterClient, bitmap: Bitmap) -> None:
+    async def scenario():
+        printer = Printer(client)
+        await printer.handshake(timeout=1)
+        await printer.print(bitmap, packet_interval=0)
+
+    run(scenario())
+
+
+def test_long_job_without_pause_warns_about_slow_link(caplog):
+    print_job(FakePrinterClient(), black_rows(400))  # 200 packets
+    assert "never paused" in caplog.text
+
+
+def test_long_job_with_pause_does_not_warn(caplog):
+    print_job(FakePrinterClient(pause_after=99, resume_from=95), black_rows(400))
+    assert "never paused" not in caplog.text
+
+
+def test_short_job_does_not_warn(caplog):
+    print_job(FakePrinterClient(), black_rows(100))  # 50 packets
+    assert "never paused" not in caplog.text

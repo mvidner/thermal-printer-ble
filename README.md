@@ -31,6 +31,40 @@ format with:
 [Pillow]: https://python-pillow.org/
 [uv]: https://docs.astral.sh/uv/
 
+## Troubleshooting: garbled printout on Linux
+
+> TODO(you): What does a garbled printout look like? (Your photos: clean for
+> about 25 mm, then lines printed over each other.) What warning does the CLI
+> print in that case?
+
+> TODO(you): Why does it happen? How much do you want to explain: that the
+> printer's buffer runs dry when Bluetooth delivers data more slowly than it
+> prints, that some adapters send only 2 packets per connection event, and
+> that Linux defaults to a 30-50 ms connection interval?
+
+> TODO(you): Is this Linux only? You have tested one USB adapter (Realtek
+> 0bda:8771) on Linux, plus the official app on Android. What do you want to
+> say about macOS, Windows and other adapters?
+
+The fix that worked: a 7.5-15 ms connection interval, in the `[LE]` section
+of `/etc/bluetooth/main.conf`:
+
+```ini
+MinConnectionInterval=6
+MaxConnectionInterval=12
+```
+
+```sh
+sudo systemctl restart bluetooth
+bluetoothctl remove 26:08:13:00:8C:B3   # your printer's address
+# then unplug and replug a USB Bluetooth adapter
+```
+
+> TODO(you): Why are the last two steps needed? (The old interval stayed
+> cached for the printer until both were done.) How does a user find their
+> printer's address? Does this setting affect their other Bluetooth devices,
+> and do they need to undo it?
+
 ## Features
 
 The printer has 384 dots per line and the printable area is 48 mm wide;

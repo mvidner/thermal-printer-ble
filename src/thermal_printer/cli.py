@@ -21,7 +21,10 @@ Only PBM images (P1, P4) can be read without Pillow. Add it, for example:
 
 def main(argv: list[str] | None = None) -> None:
     args = _parse_args(argv)
-    logging.basicConfig(format="%(message)s", level=logging.DEBUG if args.verbose else logging.INFO)
+    if args.verbose:
+        logging.basicConfig(format="%(relativeCreated)8.1f ms %(message)s", level=logging.DEBUG)
+    else:
+        logging.basicConfig(format="%(message)s", level=logging.INFO)
     # bleak's own debug output is too noisy for -v
     logging.getLogger("bleak").setLevel(logging.INFO)
 
@@ -37,7 +40,7 @@ def main(argv: list[str] | None = None) -> None:
         return
 
     try:
-        asyncio.run(_print(bitmap, args.density, args.feed))
+        asyncio.run(_print(bitmap, args.density, args.feed, args.packet_interval))
     except PrinterError as e:
         sys.exit(str(e))
     except KeyboardInterrupt:
@@ -80,6 +83,13 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument(
         "--preview", metavar="FILE", help="save what would be printed (.pbm, or any format with Pillow) and exit"
     )
+    parser.add_argument(
+        "--packet-interval",
+        type=float,
+        default=0.004,
+        metavar="SECONDS",
+        help="pause between image data packets (default: %(default)s)",
+    )
     parser.add_argument("-v", "--verbose", action="store_true", help="log the Bluetooth traffic")
     return parser.parse_args(argv)
 
@@ -112,13 +122,13 @@ def _import_imaging():  # noqa: ANN202 - the module type is not nameable without
     return imaging
 
 
-async def _print(bitmap: Bitmap, density: int | None, feed: int) -> None:
+async def _print(bitmap: Bitmap, density: int | None, feed: int, packet_interval: float) -> None:
     print(f"Looking for {DEVICE_NAME!r}...")
     async with connect() as printer:
         print("Connected.")
         if density is not None:
             await printer.set_density(density)
-        await printer.print(bitmap, progress=_show_progress)
+        await printer.print(bitmap, progress=_show_progress, packet_interval=packet_interval)
         print()
         if feed > 0:
             await printer.feed(feed)

@@ -17,6 +17,16 @@ log = logging.getLogger(__name__)
 Progress = Callable[[int, int], None]
 T = TypeVar("T")
 
+# The printer buffers about 100 packets and pauses us when that fills up.
+# On a long job a fast enough link always fills it; if it never pauses,
+# the data probably came slower than the printer prints, which garbles the output.
+SLOW_LINK_PACKETS = 200
+SLOW_LINK_WARNING = (
+    "The printer never paused the transfer, so the Bluetooth link was probably "
+    "slower than printing, and the printout may be garbled. "
+    "On Linux, try a shorter connection interval; see the README."
+)
+
 
 class PrinterError(Exception):
     pass
@@ -93,7 +103,7 @@ class Printer:
 
         # Flow control: the printer says Pause when its buffer fills,
         # then Resume with the index to continue (and maybe resend) from.
-        next_index, paused = 0, False
+        next_index, paused, ever_paused = 0, False, False
         while True:
             if not paused and next_index < count:
                 await self._write(packets[next_index])
@@ -112,13 +122,15 @@ class Printer:
             for notification in received:
                 match notification:
                     case protocol.Pause():
-                        paused = True
+                        paused = ever_paused = True
                     case protocol.Resume(index=index):
                         next_index, paused = min(index, count), False
                     case protocol.JobComplete(packet_count=total):
                         await self._write(protocol.end_job(count))
                         if total != count:
                             raise PrinterError(f"The printer received {total} of {count} packets")
+                        if count >= SLOW_LINK_PACKETS and not ever_paused:
+                            log.warning(SLOW_LINK_WARNING)
                         return
 
     async def _write(self, data: bytes) -> None:
