@@ -1,0 +1,135 @@
+"""Run Printer against a fake that plays the printer's side, as seen in the capture."""
+
+import asyncio
+
+import pytest
+
+from thermal_printer import Bitmap, Printer, PrinterError, protocol
+
+MAC = bytes.fromhex("260813008cb3")
+
+
+class FakePrinterClient:
+    """Stands in for a BleakClient connected to the printer."""
+
+    def __init__(
+        self,
+        *,
+        pause_after: int | None = None,
+        resume_from: int = 0,
+        accept_auth: bool = True,
+        complete: bool = True,
+    ):
+        self.pause_after = pause_after
+        self.resume_from = resume_from
+        self.accept_auth = accept_auth
+        self.complete = complete
+        self.writes: list[bytes] = []
+        self.data_indices: list[int] = []
+        self._callback = None
+        self._packet_count = 0
+        self._received: set[int] = set()
+
+    async def start_notify(self, uuid, callback):
+        assert uuid == protocol.NOTIFY_UUID
+        self._callback = callback
+
+    async def write_gatt_char(self, uuid, data, response=False):
+        assert uuid == protocol.WRITE_UUID and not response
+        data = bytes(data)
+        self.writes.append(data)
+        for reply in self._respond(data):
+            self._callback(None, bytearray(reply))
+
+    def _respond(self, data: bytes) -> list[bytes]:
+        if data[0] == 0x55:
+            index = (data[1] << 8) | data[2]
+            self.data_indices.append(index)
+            self._received.add(index)
+            if index == self.pause_after:
+                self.pause_after = None
+                return [frame(0x5A, 0x08), frame(0x5A, 0x05, 0, self.resume_from, 1)]
+            if self.complete and len(self._received) == self._packet_count:
+                return [frame(0x5A, 0x06, self._packet_count >> 8, self._packet_count & 0xFF, 1)]
+            return []
+        match data[1]:
+            case 0x01:
+                return [frame(0x5A, 0x01, 0, 3, *MAC, 1, 0)]
+            case 0x0A:
+                return [frame(0x5A, 0x0A, *protocol.expected_auth_reply(data[2:12], MAC))]
+            case 0x0B:
+                return [frame(0x5A, 0x0B, 1 if self.accept_auth else 0)]
+            case 0x04 if data[5] == 0:
+                self._packet_count = (data[2] << 8) | data[3]
+                return [frame(0x5A, 0x02, 80, 0, 0, 0, 0, 3, 3, 0x25)]
+        return []
+
+
+def frame(*fields: int) -> bytes:
+    return bytes(fields).ljust(12, b"\x00")
+
+
+def run(coroutine):
+    return asyncio.run(coroutine)
+
+
+def black_rows(height: int) -> Bitmap:
+    return Bitmap(384, height, b"\xff" * 48 * height)
+
+
+def test_print_with_pause_and_resend():
+    client = FakePrinterClient(pause_after=5, resume_from=3)
+    progress = []
+
+    async def scenario():
+        printer = Printer(client)
+        await printer.handshake(timeout=1)
+        await printer.print(black_rows(20), packet_interval=0, progress=lambda s, t: progress.append(s))
+        return printer
+
+    printer = run(scenario())
+    assert client.data_indices == [0, 1, 2, 3, 4, 5, 3, 4, 5, 6, 7, 8, 9]
+    assert client.writes[-1] == protocol.end_job(10)
+    assert progress[-1] == 10
+    assert printer.battery_percent == 80
+
+
+def test_narrow_bitmap_is_padded():
+    client = FakePrinterClient()
+
+    async def scenario():
+        printer = Printer(client)
+        await printer.handshake(timeout=1)
+        await printer.print(Bitmap(8, 1, b"\xff"), packet_interval=0)
+
+    run(scenario())
+    first_packet = next(w for w in client.writes if w[0] == 0x55)
+    assert first_packet[3:51] == b"\xff" + bytes(47)
+
+
+def test_too_wide_bitmap():
+    async def scenario():
+        await Printer(FakePrinterClient()).print(Bitmap(385, 1, bytes(49)))
+
+    with pytest.raises(ValueError):
+        run(scenario())
+
+
+def test_rejected_auth():
+    async def scenario():
+        await Printer(FakePrinterClient(accept_auth=False)).handshake(timeout=1)
+
+    with pytest.raises(PrinterError):
+        run(scenario())
+
+
+def test_stall():
+    client = FakePrinterClient(complete=False)
+
+    async def scenario():
+        printer = Printer(client)
+        await printer.handshake(timeout=1)
+        await printer.print(black_rows(2), packet_interval=0, stall_timeout=0.1)
+
+    with pytest.raises(PrinterError, match="stopped responding"):
+        run(scenario())

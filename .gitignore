@@ -1,1 +1,4 @@
 .RANDOM-NOTES.md
+.venv/
+__pycache__/
+.pytest_cache/

@@ -1,0 +1,130 @@
+"""The thermal-printer command."""
+
+import argparse
+import asyncio
+import io
+import logging
+import sys
+from pathlib import Path
+
+from .bitmap import Bitmap
+from .printer import PrinterError, connect
+from .protocol import DENSITY_LEVELS, DEVICE_NAME, PRINT_WIDTH
+
+DOTS_PER_MM = 8  # 203 dpi
+
+PILLOW_HINT = """\
+Only PBM images (P1, P4) can be read without Pillow. Add it, for example:
+  uvx --with pillow --from git+https://github.com/mvidner/thermal-printer thermal-printer IMAGE
+  uv run --with pillow --script ./thermal-printer IMAGE"""
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = _parse_args(argv)
+    logging.basicConfig(format="%(message)s", level=logging.DEBUG if args.verbose else logging.INFO)
+    # bleak's own debug output is too noisy for -v
+    logging.getLogger("bleak").setLevel(logging.INFO)
+
+    try:
+        bitmap = _load(args.image, args.dither)
+    except (OSError, ValueError) as e:
+        sys.exit(f"{args.image}: {e}")
+    print(f"{bitmap.width}x{bitmap.height} dots, {bitmap.height / DOTS_PER_MM:.0f} mm of paper")
+
+    if args.preview:
+        _save(bitmap, args.preview)
+        print(f"Preview saved to {args.preview}")
+        return
+
+    try:
+        asyncio.run(_print(bitmap, args.density, args.feed))
+    except PrinterError as e:
+        sys.exit(str(e))
+    except KeyboardInterrupt:
+        sys.exit("Interrupted")
+
+
+def _parse_args(argv: list[str] | None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="thermal-printer",
+        description=f"Print an image on the {DEVICE_NAME!r} Bluetooth printer.",
+    )
+    parser.add_argument(
+        "image",
+        help=f"PBM (P1, P4) up to {PRINT_WIDTH} dots wide, printed as is; "
+        f"or any other format (needs Pillow), scaled to {PRINT_WIDTH} dots",
+    )
+    dither = parser.add_mutually_exclusive_group()
+    dither.add_argument(
+        "--dither-photo",
+        dest="dither",
+        action="store_const",
+        const="photo",
+        default="photo",
+        help="Floyd-Steinberg dithering, for photos and drawings (default)",
+    )
+    dither.add_argument(
+        "--dither-text",
+        dest="dither",
+        action="store_const",
+        const="text",
+        help="plain black/white threshold, for text and line art",
+    )
+    parser.add_argument(
+        "--density",
+        type=int,
+        choices=DENSITY_LEVELS,
+        help="darkness, 0 (light) to 6 (default: keep the printer's setting)",
+    )
+    parser.add_argument("--feed", type=int, default=0, help="extra blank paper after printing")
+    parser.add_argument(
+        "--preview", metavar="FILE", help="save what would be printed (.pbm, or any format with Pillow) and exit"
+    )
+    parser.add_argument("-v", "--verbose", action="store_true", help="log the Bluetooth traffic")
+    return parser.parse_args(argv)
+
+
+def _load(path: str, dither: str) -> Bitmap:
+    data = Path(path).read_bytes()
+    if data[:2] in (b"P1", b"P4"):
+        bitmap = Bitmap.from_pbm(data)
+        if bitmap.width > PRINT_WIDTH:
+            raise ValueError(f"PBM image is {bitmap.width} dots wide, the printer has {PRINT_WIDTH}")
+        return bitmap
+    imaging = _import_imaging()
+    return imaging.load(io.BytesIO(data), imaging.Dither(dither))
+
+
+def _save(bitmap: Bitmap, path: str) -> None:
+    if path.lower().endswith(".pbm"):
+        Path(path).write_bytes(bitmap.to_pbm())
+    else:
+        _import_imaging().to_pil(bitmap).save(path)
+
+
+def _import_imaging():  # noqa: ANN202 - the module type is not nameable without Pillow
+    try:
+        from . import imaging
+    except ModuleNotFoundError as e:
+        if e.name != "PIL":
+            raise
+        sys.exit(PILLOW_HINT)
+    return imaging
+
+
+async def _print(bitmap: Bitmap, density: int | None, feed: int) -> None:
+    print(f"Looking for {DEVICE_NAME!r}...")
+    async with connect() as printer:
+        print("Connected.")
+        if density is not None:
+            await printer.set_density(density)
+        await printer.print(bitmap, progress=_show_progress)
+        print()
+        if feed > 0:
+            await printer.feed(feed)
+    if printer.battery_percent is not None:
+        print(f"Battery: {printer.battery_percent}%")
+
+
+def _show_progress(sent: int, total: int) -> None:
+    print(f"\rPrinting: {sent * 100 // total}%", end="", flush=True)

@@ -1,0 +1,169 @@
+"""Talking to the printer over Bluetooth LE."""
+
+import asyncio
+import logging
+import os
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from typing import Any, TypeVar
+
+from bleak import BleakClient, BleakScanner
+
+from . import protocol
+from .bitmap import Bitmap
+
+log = logging.getLogger(__name__)
+
+Progress = Callable[[int, int], None]
+T = TypeVar("T")
+
+
+class PrinterError(Exception):
+    pass
+
+
+class PrinterNotFound(PrinterError):
+    pass
+
+
+class Printer:
+    """A connected printer. Get one with `connect()`.
+
+    `client` is a connected `bleak.BleakClient`, or anything with its
+    `start_notify` and `write_gatt_char` methods.
+    """
+
+    def __init__(self, client: Any) -> None:
+        self._client = client
+        self._notifications: asyncio.Queue[protocol.Notification] = asyncio.Queue()
+        self._payload_size = protocol.DEFAULT_PAYLOAD_SIZE
+        self.battery_percent: int | None = None
+
+    async def handshake(self, timeout: float = 5.0) -> None:
+        """Subscribe to notifications and authenticate. Needed before anything else."""
+        await self._client.start_notify(protocol.NOTIFY_UUID, self._on_notify)
+        await self._write(protocol.info_request())
+        info = await self._expect(protocol.DeviceInfo, timeout)
+        self._payload_size = info.payload_size
+
+        nonce = os.urandom(protocol.NONCE_LENGTH)
+        await self._write(protocol.auth_challenge(nonce))
+        reply = await self._expect(protocol.AuthReply, timeout)
+        if reply.payload != protocol.expected_auth_reply(nonce, info.mac):
+            log.warning("Printer's authentication reply does not match; continuing anyway")
+        await self._write(protocol.auth_answer(nonce, info.mac))
+        result = await self._expect(protocol.AuthResult, timeout)
+        if not result.accepted:
+            raise PrinterError("The printer rejected authentication")
+
+    async def set_density(self, level: int) -> None:
+        """Set print darkness, 0 (lightest) to 6."""
+        await self._write(protocol.set_density(level))
+        await asyncio.sleep(0.1)
+
+    async def feed(self, amount: int) -> None:
+        """Feed blank paper. The unit has not been measured yet."""
+        while amount > 0:
+            step = min(255, amount)
+            await self._write(protocol.feed(step))
+            amount -= step
+            await asyncio.sleep(0.3)
+
+    async def print(
+        self,
+        bitmap: Bitmap,
+        *,
+        progress: Progress | None = None,
+        packet_interval: float = 0.004,
+        stall_timeout: float = 30.0,
+    ) -> None:
+        """Print a bitmap at most PRINT_WIDTH dots wide; narrower ones are left-aligned.
+
+        `progress(sent, total)` is called after each data packet.
+        """
+        if bitmap.width > protocol.PRINT_WIDTH:
+            raise ValueError(f"bitmap is {bitmap.width} dots wide, the maximum is {protocol.PRINT_WIDTH}")
+        bitmap = bitmap.padded(protocol.PRINT_WIDTH)
+        packets = protocol.data_packets(bitmap, self._payload_size)
+        count = len(packets)
+
+        self._drain()
+        await self._write(protocol.start_job(count, protocol.max_dots_per_row(bitmap)))
+        await asyncio.sleep(0.05)
+
+        # Flow control: the printer says Pause when its buffer fills,
+        # then Resume with the index to continue (and maybe resend) from.
+        next_index, paused = 0, False
+        while True:
+            if not paused and next_index < count:
+                await self._write(packets[next_index])
+                next_index += 1
+                if progress:
+                    progress(next_index, count)
+                await asyncio.sleep(packet_interval)
+                received = self._drain()
+            else:
+                try:
+                    async with asyncio.timeout(stall_timeout):
+                        received = [await self._notifications.get()]
+                except TimeoutError:
+                    raise PrinterError("The printer stopped responding") from None
+
+            for notification in received:
+                match notification:
+                    case protocol.Pause():
+                        paused = True
+                    case protocol.Resume(index=index):
+                        next_index, paused = min(index, count), False
+                    case protocol.JobComplete(packet_count=total):
+                        await self._write(protocol.end_job(count))
+                        if total != count:
+                            raise PrinterError(f"The printer received {total} of {count} packets")
+                        return
+
+    async def _write(self, data: bytes) -> None:
+        log.debug("-> %s", data.hex())
+        await self._client.write_gatt_char(protocol.WRITE_UUID, data, response=False)
+
+    def _on_notify(self, _characteristic: Any, data: bytearray) -> None:
+        log.debug("<- %s", data.hex())
+        notification = protocol.parse_notification(bytes(data))
+        if isinstance(notification, protocol.Status):
+            self.battery_percent = notification.battery_percent
+            if notification.out_of_paper:
+                log.warning("The printer reports: out of paper")
+            if notification.overheated:
+                log.warning("The printer reports: overheated")
+        elif notification is not None:
+            self._notifications.put_nowait(notification)
+
+    async def _expect(self, kind: type[T], timeout: float) -> T:
+        async with asyncio.timeout(timeout):
+            while True:
+                notification = await self._notifications.get()
+                if isinstance(notification, kind):
+                    return notification
+                log.debug("Ignoring %r while waiting for %s", notification, kind.__name__)
+
+    def _drain(self) -> list[protocol.Notification]:
+        received = []
+        while not self._notifications.empty():
+            received.append(self._notifications.get_nowait())
+        return received
+
+
+@asynccontextmanager
+async def connect(
+    name: str = protocol.DEVICE_NAME, *, scan_timeout: float = 20.0, timeout: float = 5.0
+) -> AsyncIterator[Printer]:
+    """Find the printer by its Bluetooth name, connect, and authenticate."""
+    device = await BleakScanner.find_device_by_name(name, timeout=scan_timeout)
+    if device is None:
+        raise PrinterNotFound(
+            f"No printer named {name!r} found. Is it switched on, and is the phone app disconnected?"
+        )
+    async with BleakClient(device) as client:
+        printer = Printer(client)
+        await printer.handshake(timeout)
+        yield printer
+        await asyncio.sleep(1)  # let the last writes go out before disconnecting

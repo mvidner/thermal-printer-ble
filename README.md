@@ -15,7 +15,7 @@ this repo and your image is in a black-and-white not-too-wide format.
 
 The following longer invocation solves both by:
 1. downloading this library with [uv][]
-2. using [Pillow][] to resize and dither any PNG image
+2. using [Pillow][] to resize and dither any PNG, JPG, GIF image
 
 ```sh
 uvx --with pillow --from git+https://github.com/mvidner/thermal-printer thermal-printer image.png
