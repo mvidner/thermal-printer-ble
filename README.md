@@ -7,13 +7,28 @@ In Bluetooth scans it identifies itself as `Thermo Printer`. Product codes: IAN 
 ## Usage
 
 ```sh
-uvx --from git+https://github.com/mvidner/thermal-printer thermal-printer image.png
+./thermal-printer image.pbm
 ```
 
-If you are not familiar with [uv][]:
-the above is a shorthand for downloading thermal-printer off this repo
-and running it as a script.
+The above is totally simple but it only works if you have already downloaded
+this repo and your image is in a black-and-white not-too-wide format.
 
+The following longer invocation solves both by:
+1. downloading this library with [uv][]
+2. using [Pillow][] to resize and dither any PNG image
+
+```sh
+uvx --with pillow --from git+https://github.com/mvidner/thermal-printer thermal-printer image.png
+```
+
+(That long `--from` is needed until this library is published on PyPI.)
+
+Alternatively, you can convert your image to the [Netpbm][] P1/P4 bitmap
+format with:
+`magick image.jpg -resize 384x -dither FloydSteinberg -monochrome image.pbm`
+
+[Netpbm]: https://en.wikipedia.org/wiki/Netpbm
+[Pillow]: https://python-pillow.org/
 [uv]: https://docs.astral.sh/uv/
 
 ## Features
@@ -23,6 +38,7 @@ the resolution is 203 dpi.
 
 This library deliberately focuses on doing one thing well:
 printing a black-and-white image that is at most 384 pixels wide.
+That's why even the Pillow dependency is optional.
 
 ## Protocol
 
@@ -30,12 +46,12 @@ printing a black-and-white image that is at most 384 pixels wide.
 
 MIT
 
-Made by [Martin Vidner][mvidner], with LLM assistance.
-
-[mvidner]: https://github.com/mvidner
-
 ## Acknowledgements
 
-Based on [tronic-pocket-printer][] by Patryk Pyrkosz
+Made by [Martin Vidner][mvidner], with LLM assistance.
+Most of my thinking time was spent on deciding _what_ to build to make it useful.
 
+Based on [tronic-pocket-printer][] by Patryk Pyrkosz.
+
+[mvidner]: https://github.com/mvidner
 [tronic-pocket-printer]: https://github.com/pyrkoszzz/tronic-pocket-printer
