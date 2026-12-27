@@ -4,7 +4,7 @@ build-backend = "flit_core.buildapi"
 
 [project]
 name = "thermal-printer-ble"
-version = "0.1.0rc1"
+version = "0.1.0rc2"
 description = "Print black-and-white images on the Tronic Mini Pocket Printer (\"Thermo Printer\") over Bluetooth LE"
 readme = "README.md"
 license = "MIT"
