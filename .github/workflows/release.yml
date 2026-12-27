@@ -1,0 +1,75 @@
+# Build and publish a release when a version tag (v*) is pushed.
+#
+# - Every tag goes to TestPyPI.
+# - Final versions (v1.2.3, no rc/a/b/dev suffix) then also go to PyPI,
+#   after a reviewer approves the "pypi" environment in the GitHub UI.
+#
+# No tokens: both indexes trust this workflow via Trusted Publishing (OIDC).
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      final: ${{ steps.version.outputs.final }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+
+      - name: Check that the tag matches the version in pyproject.toml
+        id: version
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $version in pyproject.toml"
+            exit 1
+          fi
+          if [[ $version =~ ^[0-9]+(\.[0-9]+)*$ ]]; then final=true; else final=false; fi
+          echo "final=$final" >> "$GITHUB_OUTPUT"
+
+      - run: uv run pytest
+      - run: uv build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist/
+
+  testpypi:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/thermal-printer-ble
+    permissions:
+      id-token: write  # lets the job ask GitHub for the OIDC identity token
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  pypi:
+    needs: [build, testpypi]
+    if: needs.build.outputs.final == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/thermal-printer-ble
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

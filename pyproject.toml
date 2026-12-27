@@ -3,8 +3,8 @@ requires = ["flit_core>=3.11,<4"]
 build-backend = "flit_core.buildapi"
 
 [project]
-name = "thermal-printer"
-version = "0.1.0"
+name = "thermal-printer-ble"
+version = "0.1.0rc1"
 description = "Print black-and-white images on the Tronic Mini Pocket Printer (\"Thermo Printer\") over Bluetooth LE"
 readme = "README.md"
 license = "MIT"
@@ -12,18 +12,32 @@ license-files = ["LICENSE"]
 authors = [{ name = "Martin Vidner" }]
 requires-python = ">=3.11"
 dependencies = ["bleak>=0.22"]
+keywords = ["bluetooth", "ble", "thermal printer", "pocket printer", "mini printer", "tronic", "thermo printer"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: MacOS",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Printing",
+    "Topic :: System :: Hardware :: Hardware Drivers",
+]
 
 [project.optional-dependencies]
 pillow = ["pillow>=10"]
 
 [project.scripts]
-thermal-printer = "thermal_printer.cli:main"
+thermal-printer-ble = "thermal_printer_ble.cli:main"
 
 [project.urls]
-Source = "https://github.com/mvidner/thermal-printer"
+Source = "https://github.com/mvidner/thermal-printer-ble"
+Issues = "https://github.com/mvidner/thermal-printer-ble/issues"
 
 [dependency-groups]
 dev = ["pytest>=8", "pillow>=10"]
 
 [tool.flit.module]
-name = "thermal_printer"
+name = "thermal_printer_ble"

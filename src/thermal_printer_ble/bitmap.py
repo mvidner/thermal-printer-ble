@@ -100,7 +100,7 @@ class Bitmap:
         """Convert a Pillow image (without importing Pillow here).
 
         Images not in mode "1" are converted by Pillow, which dithers
-        with Floyd-Steinberg. Use `thermal_printer.imaging` for more control.
+        with Floyd-Steinberg. Use `thermal_printer_ble.imaging` for more control.
         """
         if image.mode != "1":
             image = image.convert("1")

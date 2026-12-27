@@ -1,4 +1,4 @@
-"""The thermal-printer command."""
+"""The thermal-printer-ble command."""
 
 import argparse
 import asyncio
@@ -15,8 +15,8 @@ DOTS_PER_MM = 8  # 203 dpi
 
 PILLOW_HINT = """\
 Only PBM images (P1, P4) can be read without Pillow. Add it, for example:
-  uvx --with pillow --from git+https://github.com/mvidner/thermal-printer thermal-printer IMAGE
-  uv run --with pillow --script ./thermal-printer IMAGE"""
+  uvx --with pillow thermal-printer-ble IMAGE
+  uv run --with pillow --script ./thermal-printer-ble IMAGE"""
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -49,7 +49,7 @@ def main(argv: list[str] | None = None) -> None:
 
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        prog="thermal-printer",
+        prog="thermal-printer-ble",
         description=f"Print an image on the {DEVICE_NAME!r} Bluetooth printer.",
     )
     parser.add_argument(

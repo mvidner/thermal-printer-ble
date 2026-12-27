@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from thermal_printer import Bitmap, protocol
+from thermal_printer_ble import Bitmap, protocol
 
 from .btsnoop import NOTIFICATION, WRITE_COMMAND, att_pdus
 
@@ -53,7 +53,7 @@ def test_density(capture):
 
 
 def test_print_job_matches_official_app(capture):
-    imaging = pytest.importorskip("thermal_printer.imaging")
+    imaging = pytest.importorskip("thermal_printer_ble.imaging")
     writes, _ = capture
     image = imaging.load(PROTOCOL_DIR / "font_samples.png", imaging.Dither.TEXT)
     assert (image.width, image.height) == (384, 546)

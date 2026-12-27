@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from thermal_printer import Bitmap, Printer, PrinterError, protocol
+from thermal_printer_ble import Bitmap, Printer, PrinterError, protocol
 
 MAC = bytes.fromhex("260813008cb3")
 

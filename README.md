@@ -7,7 +7,7 @@ In Bluetooth scans it identifies itself as `Thermo Printer`. Product codes: IAN 
 ## Usage
 
 ```sh
-./thermal-printer image.pbm
+./thermal-printer-ble image.pbm
 ```
 
 The above is totally simple but it only works if you have already downloaded
@@ -18,10 +18,8 @@ The following longer invocation solves both by:
 2. using [Pillow][] to resize and dither any PNG, JPG, GIF image
 
 ```sh
-uvx --with pillow --from git+https://github.com/mvidner/thermal-printer thermal-printer image.png
+uvx --with pillow thermal-printer-ble image.png
 ```
-
-(That long `--from` is needed until this library is published on PyPI.)
 
 Alternatively, you can convert your image to the [Netpbm][] P1/P4 bitmap
 format with:
@@ -34,7 +32,7 @@ format with:
 ### Troubleshooting
 
 If it prints but the printout looks garbled after about 25 mm, see
-[Troubleshooting.md](Troubleshooting.md).
+[Troubleshooting.md](https://github.com/mvidner/thermal-printer-ble/blob/main/Troubleshooting.md).
 
 ## Features
 
@@ -47,7 +45,7 @@ That's why even the Pillow dependency is optional.
 
 ## Protocol
 
-See [Protocol.md](Protocol.md) for a description. The [protocol/](protocol)
+See [Protocol.md](https://github.com/mvidner/thermal-printer-ble/blob/main/Protocol.md) for a description. The [protocol/](https://github.com/mvidner/thermal-printer-ble/tree/main/protocol)
 directory has a btsnoop log of a communication that is the base of most of the
 findings.
 

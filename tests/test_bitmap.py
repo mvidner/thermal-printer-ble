@@ -1,6 +1,6 @@
 import pytest
 
-from thermal_printer import Bitmap
+from thermal_printer_ble import Bitmap
 
 # An 10x3 "L" shape: the left column and the bottom row are black
 L_SHAPE_ROWS = ["1000000000", "1000000000", "1111111111"]
@@ -70,6 +70,6 @@ def test_padded():
 
 
 def test_from_pil_round_trip():
-    imaging = pytest.importorskip("thermal_printer.imaging")
+    imaging = pytest.importorskip("thermal_printer_ble.imaging")
     bitmap = Bitmap(10, 3, L_SHAPE_DATA)
     assert Bitmap.from_pil(imaging.to_pil(bitmap)) == bitmap
