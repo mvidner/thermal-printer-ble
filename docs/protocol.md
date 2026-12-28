@@ -203,6 +203,9 @@ The printer echoes the frame.
 After a job the printer feeds 10 mm by itself. A feed frame sent right after the
 job replaces that: with `n` = 1 the paper moves less than without the frame.
 
+Before a job the printer also feeds about 8.6 mm by itself. It does so for every
+job, even within one connection. A feed frame sent before the job only adds to it.
+
 ## Frame reference
 
 - ✅ capture: matches the official app capture.
