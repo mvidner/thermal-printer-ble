@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - All Bluetooth failures now raise `PrinterError`: Bluetooth turned off,
   a failed or lost connection, a printer that does not respond.
   Code that caught `bleak.exc.BleakError` or `TimeoutError` needs to be changed.
+- `--feed 0` is now an error. It never meant "no feed": without a feed command,
+  the printer feeds 10 mm by itself. Use `--feed 1` for the least paper.
 
 ### Added
 

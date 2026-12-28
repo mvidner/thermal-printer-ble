@@ -110,7 +110,10 @@ class Printer:
         await asyncio.sleep(0.1)
 
     async def feed(self, amount: int) -> None:
-        """Feed blank paper, `amount` in millimetres."""
+        """Feed blank paper, `amount` in millimetres.
+
+        After a job the printer feeds 10 mm by itself, unless this is called right after it.
+        """
         while amount > 0:
             step = min(255, amount)
             await self._write(protocol.feed(step))

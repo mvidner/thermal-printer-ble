@@ -101,7 +101,10 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         help="darkness, 0 (light) to 6 (default: keep the printer's setting)",
     )
     parser.add_argument(
-        "--feed", type=int, default=0, metavar="MM", help="extra blank paper after printing"
+        "--feed",
+        type=_feed_amount,
+        metavar="MM",
+        help="blank paper after printing, at least 1 (default: leave it to the printer, 10 mm)",
     )
     parser.add_argument(
         "--preview",
@@ -117,6 +120,13 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     )
     parser.add_argument("-v", "--verbose", action="store_true", help="log the Bluetooth traffic")
     return parser.parse_args(argv)
+
+
+def _feed_amount(text: str) -> int:
+    # Not 0: without a feed command, the printer feeds 10 mm by itself
+    if not text.isdecimal() or int(text) < 1:
+        raise argparse.ArgumentTypeError("must be a whole number, at least 1")
+    return int(text)
 
 
 def _load(path: str, dither: str) -> Bitmap:
@@ -152,7 +162,9 @@ def _require_pillow() -> None:
         sys.exit(PILLOW_HINT)
 
 
-async def _print(bitmap: Bitmap, density: int | None, feed: int, packet_interval: float) -> None:
+async def _print(
+    bitmap: Bitmap, density: int | None, feed: int | None, packet_interval: float
+) -> None:
     print(f"Looking for {DEVICE_NAME!r}...")
     async with connect() as printer:
         print("Connected.")
@@ -160,7 +172,7 @@ async def _print(bitmap: Bitmap, density: int | None, feed: int, packet_interval
             await printer.set_density(density)
         await printer.print(bitmap, progress=_show_progress, packet_interval=packet_interval)
         print()
-        if feed > 0:
+        if feed is not None:
             await printer.feed(feed)
     if printer.battery_percent is not None:
         print(f"Battery: {printer.battery_percent}%")

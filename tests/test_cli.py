@@ -50,6 +50,27 @@ def test_either_image_or_status(argv, capsys):
     assert "--status" in capsys.readouterr().err
 
 
+def test_feed(monkeypatch):
+    client = FakePrinterClient()
+    use_fake_bluetooth(monkeypatch, client)
+    main([IMAGE, "--feed", "1", "--packet-interval", "0"])
+    assert client.writes[-1] == protocol.feed(1)
+
+
+def test_no_feed_command_by_default(monkeypatch):
+    client = FakePrinterClient()
+    use_fake_bluetooth(monkeypatch, client)
+    main([IMAGE, "--packet-interval", "0"])
+    assert not any(w.startswith(b"\x5a\x03") for w in client.writes)
+
+
+@pytest.mark.parametrize("amount", ["0", "-1", "x"])
+def test_wrong_feed(amount, capsys):
+    with pytest.raises(SystemExit):
+        main([IMAGE, "--feed", amount])
+    assert "argument --feed: must be a whole number, at least 1" in capsys.readouterr().err
+
+
 def test_bluetooth_off(monkeypatch):
     use_fake_bluetooth(monkeypatch, FakePrinterClient(), BleakError("adapter is off"))
     with pytest.raises(SystemExit, match="adapter is off"):

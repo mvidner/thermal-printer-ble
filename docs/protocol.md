@@ -200,6 +200,9 @@ compared to a threshold.
 The unit of `n` is 1 mm: two feeds by 80 moved the paper by 160 mm.
 The printer echoes the frame.
 
+After a job the printer feeds 10 mm by itself. A feed frame sent right after the
+job replaces that: with `n` = 1 the paper moves less than without the frame.
+
 ## Frame reference
 
 - ✅ capture: matches the official app capture.
