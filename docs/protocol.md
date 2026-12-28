@@ -18,11 +18,11 @@ to printer and `←` is printer to host. `..` means zero padding.
 
 ## Transport
 
-| | |
-|---|---|
-| Advertised name | `Thermo Printer` |
-| Write characteristic | `0000ffe1-0000-1000-8000-00805f9b34fb`, write without response |
-| Notify characteristic | `0000ffe2-0000-1000-8000-00805f9b34fb` |
+|                       |                                                                |
+|-----------------------|----------------------------------------------------------------|
+| Advertised name       | `Thermo Printer`                                               |
+| Write characteristic  | `0000ffe1-0000-1000-8000-00805f9b34fb`, write without response |
+| Notify characteristic | `0000ffe2-0000-1000-8000-00805f9b34fb`                         |
 
 All traffic is frames written to one characteristic and notifications from the
 other. Control frames start with `5A`, followed by a command byte, and most are
@@ -208,40 +208,40 @@ job, even within one connection. A feed frame sent before the job only adds to i
 
 ## Frame reference
 
-- ✅ capture: matches the official app capture.
-- 🖨 printer: works with this library on a real printer.
-- ❔ Pyrkosz: from Pyrkosz only, not verified.
+- capture: matches the official app capture.
+- printer: works with this library on a real printer.
+- Pyrkosz: from Pyrkosz only, not verified.
 
 ### Host to printer
 
-| Frame | Length | Meaning | Known from |
-|---|---|---|---|
-| `5A 01 ..` | 12 | info request | ✅ 🖨 |
-| `5A 0A nonce[10]` | 12 | auth challenge | ✅ 🖨 |
-| `5A 0B high[10]` | 12 | auth answer: high CRC bytes | ✅ 🖨 |
-| `5A 0C level` | 3 | density, 0–6 | ✅ 🖨, range ❔ |
-| `5A 04 count16 00 00 dots ..` | 12 | start job; `dots` = max black dots per row, capped at 255 | ✅ 🖨, `dots` meaning ❔ |
-| `5A 04 count16 01 00 ..` | 12 | end job | ✅ 🖨 |
-| `5A 03 n 00 00` | 5 | feed paper by `n` mm | 🖨 |
-| `55 index16 payload[96] 00` | 100 | image data | ✅ 🖨 |
-| `55 index16 payload[104] 00` | 108 | image data on printers that ask for it | ❔ |
+| Frame                         | Length | Meaning                                | Known from                                |
+|-------------------------------|--------|----------------------------------------|-------------------------------------------|
+| `5A 01 ..`                    | 12     | info request                           | capture, printer                          |
+| `5A 0A nonce[10]`             | 12     | auth challenge                         | capture, printer                          |
+| `5A 0B high[10]`              | 12     | auth answer: high CRC bytes            | capture, printer                          |
+| `5A 0C level`                 | 3      | density, 0–6                           | capture, printer; range: Pyrkosz          |
+| `5A 04 count16 00 00 dots ..` | 12     | start job; `dots` = max black dots per row, capped at 255 | capture, printer; `dots` meaning: Pyrkosz |
+| `5A 04 count16 01 00 ..`      | 12     | end job                                | capture, printer                          |
+| `5A 03 n 00 00`               | 5      | feed paper by `n` mm                   | printer                                   |
+| `55 index16 payload[96] 00`   | 100    | image data                             | capture, printer                          |
+| `55 index16 payload[104] 00`  | 108    | image data on printers that ask for it | Pyrkosz                                   |
 
 ### Printer to host
 
 All are 12 bytes in the capture.
 
-| Frame | Meaning | Known from |
-|---|---|---|
-| `5A 01 ?? ?? mac[6] ?? flag` | info reply; `flag` = `A4`: 104-byte payloads | ✅ 🖨, `flag` ❔ |
-| `5A 0A low[10]` | auth reply: low CRC bytes | ✅ 🖨 |
-| `5A 0B ok ..` | auth result, `01` = accepted | ✅ 🖨 |
-| `5A 02 battery paper ?? heat ?? state ..` | status, about every 2 s | battery ✅ 🖨, `paper` 🖨 (lid open), `heat` ❔, `state` ✅ |
-| `5A 0C level ..` | density echo | ✅ |
-| `5A 03 n ..` | feed echo | 🖨 |
-| `5A 04 …` | start and end job echo | ✅ |
-| `5A 08 ..` | pause sending | ✅ 🖨 |
-| `5A 05 index16 01 ..` | resume sending from `index` | ✅ 🖨 |
-| `5A 06 count16 01 ..` | job complete, `count` packets printed | ✅ 🖨 |
+| Frame                                     | Meaning                                      | Known from                        |
+|-------------------------------------------|----------------------------------------------|-----------------------------------|
+| `5A 01 ?? ?? mac[6] ?? flag`              | info reply; `flag` = `A4`: 104-byte payloads | capture, printer; `flag`: Pyrkosz |
+| `5A 0A low[10]`                           | auth reply: low CRC bytes                    | capture, printer                  |
+| `5A 0B ok ..`                             | auth result, `01` = accepted                 | capture, printer                  |
+| `5A 02 battery paper ?? heat ?? state ..` | status, about every 2 s                      | battery: capture, printer; `paper`: printer (lid open); `heat`: Pyrkosz; `state`: capture |
+| `5A 0C level ..`                          | density echo                                 | capture                           |
+| `5A 03 n ..`                              | feed echo                                    | printer                           |
+| `5A 04 …`                                 | start and end job echo                       | capture                           |
+| `5A 08 ..`                                | pause sending                                | capture, printer                  |
+| `5A 05 index16 01 ..`                     | resume sending from `index`                  | capture, printer                  |
+| `5A 06 count16 01 ..`                     | job complete, `count` packets printed        | capture, printer                  |
 
 ## Image data
 
