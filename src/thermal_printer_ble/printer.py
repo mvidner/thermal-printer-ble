@@ -68,7 +68,13 @@ class Printer:
         self._client = client
         self._notifications: asyncio.Queue[protocol.Notification] = asyncio.Queue()
         self._payload_size = protocol.DEFAULT_PAYLOAD_SIZE
-        self.battery_percent: int | None = None
+        self._status: protocol.Status | None = None
+        self._status_received = asyncio.Event()
+
+    @property
+    def battery_percent(self) -> int | None:
+        """Battery charge in the latest status; None if there was no status yet."""
+        return self._status.battery_percent if self._status else None
 
     async def handshake(self, timeout: float = 5.0) -> None:
         """Subscribe to notifications and authenticate. Needed before anything else."""
@@ -88,13 +94,23 @@ class Printer:
         if not result.accepted:
             raise PrinterError("The printer rejected authentication")
 
+    async def status(self, timeout: float = 5.0) -> protocol.Status:
+        """The latest status. The printer sends one every 2 s; wait for the first if needed."""
+        try:
+            async with asyncio.timeout(timeout):
+                await self._status_received.wait()
+        except TimeoutError:
+            raise PrinterError("The printer did not send its status") from None
+        assert self._status is not None
+        return self._status
+
     async def set_density(self, level: int) -> None:
         """Set print darkness, 0 (lightest) to 6."""
         await self._write(protocol.set_density(level))
         await asyncio.sleep(0.1)
 
     async def feed(self, amount: int) -> None:
-        """Feed blank paper. The unit has not been measured yet."""
+        """Feed blank paper, `amount` in millimetres."""
         while amount > 0:
             step = min(255, amount)
             await self._write(protocol.feed(step))
@@ -166,10 +182,12 @@ class Printer:
         log.debug("<- %s", data.hex())
         notification = protocol.parse_notification(bytes(data))
         if isinstance(notification, protocol.Status):
-            self.battery_percent = notification.battery_percent
-            if notification.out_of_paper:
-                log.warning("The printer reports: out of paper")
-            if notification.overheated:
+            previous, self._status = self._status, notification
+            self._status_received.set()
+            # A status comes every 2 s, so warn only when a problem appears
+            if notification.out_of_paper and not (previous and previous.out_of_paper):
+                log.warning("The printer reports: out of paper, or the lid is open")
+            if notification.overheated and not (previous and previous.overheated):
                 log.warning("The printer reports: overheated")
         elif notification is not None:
             self._notifications.put_nowait(notification)

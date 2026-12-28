@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 from bleak.exc import BleakDBusError, BleakError
 
-from thermal_printer_ble import Bitmap, Printer, PrinterError, connect, protocol
+from thermal_printer_ble import Bitmap, Printer, PrinterError, Status, connect, protocol
 
 MAC = bytes.fromhex("260813008cb3")
 
@@ -23,6 +23,8 @@ class FakePrinterClient:
         accept_auth: bool = True,
         complete: bool = True,
         silent: bool = False,
+        out_of_paper: bool = False,
+        overheated: bool = False,
         connect_error: Exception | None = None,
         lost_at_packet: int | None = None,
     ):
@@ -31,6 +33,7 @@ class FakePrinterClient:
         self.accept_auth = accept_auth
         self.complete = complete
         self.silent = silent
+        self.status = frame(0x5A, 0x02, 80, out_of_paper, 0, overheated, 0, 3, 3, 0x25)
         self.connect_error = connect_error
         self.lost_at_packet = lost_at_packet
         self.connected = False
@@ -51,6 +54,8 @@ class FakePrinterClient:
     async def start_notify(self, uuid, callback):
         assert uuid == protocol.NOTIFY_UUID
         self._callback = callback
+        if not self.silent:
+            callback(None, bytearray(self.status))
 
     async def write_gatt_char(self, uuid, data, response=False):
         assert uuid == protocol.WRITE_UUID
@@ -85,7 +90,7 @@ class FakePrinterClient:
                 return [frame(0x5A, 0x0B, 1 if self.accept_auth else 0)]
             case 0x04 if data[5] == 0:
                 self._packet_count = (data[2] << 8) | data[3]
-                return [frame(0x5A, 0x02, 80, 0, 0, 0, 0, 3, 3, 0x25)]
+                return [self.status]
         return []
 
 
@@ -164,6 +169,29 @@ def test_stall():
 def test_silent_printer():
     with pytest.raises(PrinterError, match="did not respond"):
         run(Printer(FakePrinterClient(silent=True)).handshake(timeout=0.1))
+
+
+def test_status():
+    client = FakePrinterClient(out_of_paper=True)
+
+    async def scenario():
+        printer = Printer(client)
+        assert printer.battery_percent is None
+        await printer.handshake(timeout=1)
+        return await printer.status(timeout=1)
+
+    assert run(scenario()) == Status(battery_percent=80, out_of_paper=True, overheated=False)
+
+
+def test_repeated_status_warns_once(caplog):
+    # One status after connecting, another when the job starts
+    print_job(FakePrinterClient(out_of_paper=True), black_rows(2))
+    assert caplog.text.count("out of paper") == 1
+
+
+def test_no_status():
+    with pytest.raises(PrinterError, match="did not send its status"):
+        run(Printer(FakePrinterClient(silent=True)).status(timeout=0.1))
 
 
 def test_connection_lost_while_printing():

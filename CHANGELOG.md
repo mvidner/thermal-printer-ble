@@ -12,10 +12,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `--status` shows the battery level and any problem the printer reports,
+  without printing.
+  In the library: `Printer.status()`.
 - Type checkers now use the library's type annotations (`py.typed`).
 
 ### Fixed
 
+- The "out of paper" warning is shown once, not every 2 seconds,
+  and says that the lid may be open.
 - Plain PBM (P1) images with comments after the header are now accepted.
 - 16-bit grayscale images no longer print almost entirely white.
 - The command shows a short message instead of a traceback when Bluetooth fails

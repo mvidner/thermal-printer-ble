@@ -5,7 +5,9 @@ import asyncio
 import io
 import logging
 import sys
+from collections.abc import Coroutine
 from pathlib import Path
+from typing import Any
 
 from .bitmap import Bitmap
 from .printer import PrinterError, connect
@@ -28,6 +30,10 @@ def main(argv: list[str] | None = None) -> None:
     # bleak's own debug output is too noisy for -v
     logging.getLogger("bleak").setLevel(logging.INFO)
 
+    if args.status:
+        _run(_show_status())
+        return
+
     try:
         bitmap = _load(args.image, args.dither)
     except (OSError, ValueError) as e:
@@ -42,8 +48,13 @@ def main(argv: list[str] | None = None) -> None:
         print(f"Preview saved to {args.preview}")
         return
 
+    _run(_print(bitmap, args.density, args.feed, args.packet_interval))
+
+
+def _run(coroutine: Coroutine[Any, Any, None]) -> None:
+    """Run the part that talks to the printer; exit with a short message if it fails."""
     try:
-        asyncio.run(_print(bitmap, args.density, args.feed, args.packet_interval))
+        asyncio.run(coroutine)
     except PrinterError as e:
         sys.exit(str(e))
     except KeyboardInterrupt:
@@ -55,10 +66,17 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         prog="thermal-printer-ble",
         description=f"Print an image on the {DEVICE_NAME!r} Bluetooth printer.",
     )
-    parser.add_argument(
+    action = parser.add_mutually_exclusive_group(required=True)
+    action.add_argument(
         "image",
+        nargs="?",
         help=f"PBM (P1, P4) up to {PRINT_WIDTH} dots wide, printed as is; "
         f"or any other format (needs Pillow), scaled to {PRINT_WIDTH} dots",
+    )
+    action.add_argument(
+        "--status",
+        action="store_true",
+        help="show the battery level and any problem the printer reports, without printing",
     )
     dither = parser.add_mutually_exclusive_group()
     dither.add_argument(
@@ -82,7 +100,9 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         choices=DENSITY_LEVELS,
         help="darkness, 0 (light) to 6 (default: keep the printer's setting)",
     )
-    parser.add_argument("--feed", type=int, default=0, help="extra blank paper after printing")
+    parser.add_argument(
+        "--feed", type=int, default=0, metavar="MM", help="extra blank paper after printing"
+    )
     parser.add_argument(
         "--preview",
         metavar="FILE",
@@ -144,6 +164,14 @@ async def _print(bitmap: Bitmap, density: int | None, feed: int, packet_interval
             await printer.feed(feed)
     if printer.battery_percent is not None:
         print(f"Battery: {printer.battery_percent}%")
+
+
+async def _show_status() -> None:
+    print(f"Looking for {DEVICE_NAME!r}...")
+    async with connect() as printer:
+        # Problems, such as no paper, are logged as warnings by the library
+        status = await printer.status()
+    print(f"Battery: {status.battery_percent}%")
 
 
 def _show_progress(sent: int, total: int) -> None:

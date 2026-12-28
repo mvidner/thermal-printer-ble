@@ -24,6 +24,32 @@ def test_print(monkeypatch, capsys):
     assert "Battery: 80%" in output
 
 
+@pytest.mark.parametrize(
+    ("problems", "warnings"),
+    [
+        ({}, []),
+        ({"out_of_paper": True}, ["The printer reports: out of paper, or the lid is open"]),
+        ({"overheated": True}, ["The printer reports: overheated"]),
+    ],
+)
+def test_status(monkeypatch, capsys, caplog, problems, warnings):
+    client = FakePrinterClient(**problems)
+    use_fake_bluetooth(monkeypatch, client)
+    main(["--status"])
+    assert capsys.readouterr().out.splitlines()[1:] == ["Battery: 80%"]
+    assert caplog.messages == warnings
+    assert not client.connected
+    # Nothing but the handshake
+    assert {w[:2] for w in client.writes} == {b"\x5a\x01", b"\x5a\x0a", b"\x5a\x0b"}
+
+
+@pytest.mark.parametrize("argv", [[], [IMAGE, "--status"]])
+def test_either_image_or_status(argv, capsys):
+    with pytest.raises(SystemExit):
+        main(argv)
+    assert "--status" in capsys.readouterr().err
+
+
 def test_bluetooth_off(monkeypatch):
     use_fake_bluetooth(monkeypatch, FakePrinterClient(), BleakError("adapter is off"))
     with pytest.raises(SystemExit, match="adapter is off"):

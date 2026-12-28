@@ -182,10 +182,14 @@ a single pause.
 ```
 
 The printer sends a status about every 2 s, starting as soon as notifications
-are on. Byte 2 is the battery charge in percent (`5E` = 94 %). According to
-Pyrkosz, a nonzero byte 3 means out of paper and a nonzero byte 5 means
-overheated. Byte 7 was `03` while idle and `06` while printing. Bytes 8–11 are
-unknown. Byte 9 varies between `1F` and `25`, perhaps with temperature.
+are on. Byte 2 is the battery charge in percent (`5E` = 94 %). Byte 3 is `01`
+while the lid is open, with or without paper. With the lid closed it is `00`,
+even without paper. According to Pyrkosz, a nonzero byte 5 means overheated.
+Byte 7 was `03` while idle and `06` while printing. Bytes 8, 10 and 11 are unknown.
+Byte 9 is the reading of the paper sensor. With the lid closed it was `1F`–`26`
+with paper and `2A` without. With the lid open and the paper still it stayed at
+`69`; moving the paper changed it up to `7C`. Byte 3 is probably this reading
+compared to a threshold.
 
 ### Feed
 
@@ -193,7 +197,8 @@ unknown. Byte 9 varies between `1F` and `25`, perhaps with temperature.
 → 5a 03 n 00 00                         feed paper by n
 ```
 
-This comes from Pyrkosz only. The unit of `n` has not been measured.
+The unit of `n` is 1 mm: two feeds by 80 moved the paper by 160 mm.
+The printer echoes the frame.
 
 ## Frame reference
 
@@ -211,7 +216,7 @@ This comes from Pyrkosz only. The unit of `n` has not been measured.
 | `5A 0C level` | 3 | density, 0–6 | ✅ 🖨, range ❔ |
 | `5A 04 count16 00 00 dots ..` | 12 | start job; `dots` = max black dots per row, capped at 255 | ✅ 🖨, `dots` meaning ❔ |
 | `5A 04 count16 01 00 ..` | 12 | end job | ✅ 🖨 |
-| `5A 03 n 00 00` | 5 | feed paper | ❔ |
+| `5A 03 n 00 00` | 5 | feed paper by `n` mm | 🖨 |
 | `55 index16 payload[96] 00` | 100 | image data | ✅ 🖨 |
 | `55 index16 payload[104] 00` | 108 | image data on printers that ask for it | ❔ |
 
@@ -224,8 +229,9 @@ All are 12 bytes in the capture.
 | `5A 01 ?? ?? mac[6] ?? flag` | info reply; `flag` = `A4`: 104-byte payloads | ✅ 🖨, `flag` ❔ |
 | `5A 0A low[10]` | auth reply: low CRC bytes | ✅ 🖨 |
 | `5A 0B ok ..` | auth result, `01` = accepted | ✅ 🖨 |
-| `5A 02 battery paper ?? heat ?? state ..` | status, about every 2 s | battery ✅ 🖨, `paper` `heat` ❔, `state` ✅ |
+| `5A 02 battery paper ?? heat ?? state ..` | status, about every 2 s | battery ✅ 🖨, `paper` 🖨 (lid open), `heat` ❔, `state` ✅ |
 | `5A 0C level ..` | density echo | ✅ |
+| `5A 03 n ..` | feed echo | 🖨 |
 | `5A 04 …` | start and end job echo | ✅ |
 | `5A 08 ..` | pause sending | ✅ 🖨 |
 | `5A 05 index16 01 ..` | resume sending from `index` | ✅ 🖨 |
@@ -242,7 +248,7 @@ so 96-byte packets carry exactly two rows each.
 ## Open questions
 
 - What do the unknown bytes mean: bytes 2–3 and 10 of the info reply, status
-  bytes 4, 6 and 8–11, and the trailing `01` of resume and job complete?
+  bytes 4, 6, 8, 10 and 11, and the trailing `01` of resume and job complete?
 - What does the trailing `00` of a data packet mean? It is always `00` in the
   capture.
 - Does the printer need the authentication? What does it do with a wrong
@@ -250,4 +256,3 @@ so 96-byte packets carry exactly two rows each.
 - Does the start job's `dots` byte change anything, such as speed or heating?
 - Does the printer need an even packet count?
 - Which printers report `A4` and use 104-byte payloads?
-- What is the unit of the feed amount?

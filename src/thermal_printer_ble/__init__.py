@@ -2,6 +2,14 @@
 
 from .bitmap import Bitmap
 from .printer import Printer, PrinterError, PrinterNotFound, connect
-from .protocol import PRINT_WIDTH
+from .protocol import PRINT_WIDTH, Status
 
-__all__ = ["PRINT_WIDTH", "Bitmap", "Printer", "PrinterError", "PrinterNotFound", "connect"]
+__all__ = [
+    "PRINT_WIDTH",
+    "Bitmap",
+    "Printer",
+    "PrinterError",
+    "PrinterNotFound",
+    "Status",
+    "connect",
+]

@@ -10,7 +10,7 @@ Host to printer, on WRITE_UUID (write without response):
     5A 0A nonce[10]            auth challenge
     5A 0B high[10]             auth answer
     5A 0C level                print density
-    5A 03 n 00 00              feed paper (unverified)
+    5A 03 n 00 00              feed paper by n mm
     5A 04 count16 00 00 dots   start job: number of data packets, max black dots per row
     5A 04 count16 01 00        end job
     55 index16 payload 00      image data
@@ -144,7 +144,7 @@ class AuthResult:
 @dataclass(frozen=True)
 class Status:
     battery_percent: int
-    out_of_paper: bool  # unverified
+    out_of_paper: bool  # seen only with the lid open; False with it closed, even without paper
     overheated: bool  # unverified
 
 
