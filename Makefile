@@ -14,10 +14,10 @@ test:
 	uv run pytest --cov --cov-report=term-missing --cov-report=html
 
 format:
-	uv run black $(SOURCES)
+	uv run ruff format $(SOURCES)
 
 format-check:
-	uv run black --check --diff $(SOURCES)
+	uv run ruff format --diff $(SOURCES)
 
 # Some problems can be fixed automatically: uv run ruff check --fix
 lint:
