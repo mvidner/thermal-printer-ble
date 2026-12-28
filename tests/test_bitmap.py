@@ -17,6 +17,18 @@ def test_plain_pbm_digits_need_no_spaces():
     assert Bitmap.from_pbm(pbm) == Bitmap(10, 3, L_SHAPE_DATA)
 
 
+@pytest.mark.parametrize(
+    "pbm",
+    [
+        b"P1\n8 1 # comment\n10000000\n",  # after the header
+        b"P1\n8 1\n1000 # comment 1\n0000\n",  # within the raster
+        b"P1\n8 1\n10000000 # no newline",
+    ],
+)
+def test_plain_pbm_comments_in_raster(pbm):
+    assert Bitmap.from_pbm(pbm) == Bitmap(8, 1, b"\x80")
+
+
 def test_raw_pbm():
     assert Bitmap.from_pbm(b"P4\n#c\n10 3\n" + L_SHAPE_DATA) == Bitmap(10, 3, L_SHAPE_DATA)
 

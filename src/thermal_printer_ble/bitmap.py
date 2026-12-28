@@ -79,7 +79,7 @@ class Bitmap:
                 raise ValueError("truncated PBM raster")
             return cls(width, height, raster)
 
-        digits = re.sub(rb"\s+", b"", data[pos:])[: width * height]
+        digits = re.sub(rb"#[^\n]*|\s+", b"", data[pos:])[: width * height]
         if len(digits) < width * height:
             raise ValueError("truncated PBM raster")
         if digits.translate(None, b"01"):
