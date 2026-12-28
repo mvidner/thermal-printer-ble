@@ -41,8 +41,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
-        python: ["3.11", "3.14"]  # the oldest and the newest supported
+        include:
+          # The oldest and the newest supported Python; only one on macOS,
+          # where GitHub is often short of machines
+          - {os: windows-latest, python: "3.11"}
+          - {os: windows-latest, python: "3.14"}
+          - {os: macos-latest, python: "3.14"}
     env:
       UV_PYTHON: ${{ matrix.python }}
       UV_LOCKED: "1"
