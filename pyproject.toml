@@ -37,7 +37,31 @@ Source = "https://github.com/mvidner/thermal-printer-ble"
 Issues = "https://github.com/mvidner/thermal-printer-ble/issues"
 
 [dependency-groups]
-dev = ["pytest>=8", "pillow>=10"]
+dev = ["black>=26", "mypy>=2", "pillow>=10", "pytest>=8", "pytest-cov>=6"]
 
 [tool.flit.module]
 name = "thermal_printer_ble"
+
+[tool.pytest.ini_options]
+testpaths = ["src", "tests"]
+# Ignoring import errors lets the tests run without Pillow, which is optional
+addopts = ["--doctest-modules", "--doctest-ignore-import-errors"]
+
+[tool.coverage.run]
+source = ["thermal_printer_ble"]
+branch = true
+
+[tool.black]
+line-length = 100
+
+[tool.mypy]
+files = ["src", "tests"]
+python_version = "3.11"  # the oldest supported
+strict = true
+
+[[tool.mypy.overrides]]
+module = "tests.*"
+# Test functions need no annotations, but check what is inside them
+disallow_untyped_defs = false
+disallow_incomplete_defs = false
+disallow_untyped_calls = false

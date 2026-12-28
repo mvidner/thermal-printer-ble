@@ -1,6 +1,8 @@
 """Run Printer against a fake that plays the printer's side, as seen in the capture."""
 
 import asyncio
+from collections.abc import Callable
+from typing import Any
 
 import pytest
 
@@ -26,7 +28,7 @@ class FakePrinterClient:
         self.complete = complete
         self.writes: list[bytes] = []
         self.data_indices: list[int] = []
-        self._callback = None
+        self._callback: Callable[[Any, bytearray], None] | None = None
         self._packet_count = 0
         self._received: set[int] = set()
 
@@ -36,6 +38,7 @@ class FakePrinterClient:
 
     async def write_gatt_char(self, uuid, data, response=False):
         assert uuid == protocol.WRITE_UUID and not response
+        assert self._callback, "start_notify must come first"
         data = bytes(data)
         self.writes.append(data)
         for reply in self._respond(data):
