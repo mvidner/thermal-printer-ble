@@ -32,18 +32,18 @@ def test_pbm_round_trip():
 
 
 @pytest.mark.parametrize(
-    "pbm",
+    ("pbm", "message"),
     [
-        b"P2\n1 1\n0\n",  # PGM
-        b"P4\n10 3\n\x80",  # truncated raster
-        b"P1\n2 1\n1",  # truncated raster
-        b"P1\n2 1\n12",  # bad digit
-        b"P1\nx 1\n1",  # bad header
-        b"P4\n0 1\n",  # empty
+        (b"P2\n1 1\n0\n", "not a PBM image"),  # PGM
+        (b"P4\n10 3\n\x80", "truncated"),
+        (b"P1\n2 1\n1", "truncated"),
+        (b"P1\n2 1\n12", "only contain 0 and 1"),
+        (b"P1\nx 1\n1", "bad PBM header"),
+        (b"P4\n0 1\n", "invalid bitmap size"),
     ],
 )
-def test_invalid_pbm(pbm):
-    with pytest.raises(ValueError):
+def test_invalid_pbm(pbm, message):
+    with pytest.raises(ValueError, match=message):
         Bitmap.from_pbm(pbm)
 
 
@@ -52,7 +52,7 @@ def test_padding_bits_are_cleared():
 
 
 def test_wrong_data_length():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="needs 6 bytes, got 1"):
         Bitmap(10, 3, b"\x00")
 
 

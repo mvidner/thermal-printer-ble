@@ -200,7 +200,8 @@ async def connect(
         device = await BleakScanner.find_device_by_name(name, timeout=scan_timeout)
     if device is None:
         raise PrinterNotFound(
-            f"No printer named {name!r} found. Is it switched on, and is the phone app disconnected?"
+            f"No printer named {name!r} found. "
+            "Is it switched on, and is the phone app disconnected?"
         )
     # Not `async with client`, to tell its errors from those in the caller's code
     client = BleakClient(device)

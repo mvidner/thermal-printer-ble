@@ -84,10 +84,10 @@ def test_data_packets_pad_to_even_count():
 
 
 def test_data_packets_need_full_width():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="must be 384 dots wide"):
         protocol.data_packets(Bitmap(8, 1, b"\x00"))
 
 
 def test_density_range():
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="density must be"):
         protocol.set_density(7)

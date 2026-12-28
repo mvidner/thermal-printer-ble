@@ -37,12 +37,12 @@ def test_preview(tmp_path):
 
 def test_preview_in_missing_directory(tmp_path):
     preview = str(tmp_path / "missing" / "preview.pbm")
-    with pytest.raises(SystemExit, match="preview.pbm: .*No such file"):
+    with pytest.raises(SystemExit, match=r"preview\.pbm: .*No such file"):
         main([IMAGE, "--preview", preview])
 
 
 def test_preview_in_unknown_format(tmp_path):
     pytest.importorskip("PIL")
     preview = str(tmp_path / "preview.nosuch")
-    with pytest.raises(SystemExit, match="preview.nosuch: unknown file extension"):
+    with pytest.raises(SystemExit, match=r"preview\.nosuch: unknown file extension"):
         main([IMAGE, "--preview", preview])

@@ -38,7 +38,7 @@ Source = "https://github.com/mvidner/thermal-printer-ble"
 Issues = "https://github.com/mvidner/thermal-printer-ble/issues"
 
 [dependency-groups]
-dev = ["black>=26", "mypy>=2", "pillow>=10", "pytest>=8", "pytest-cov>=6"]
+dev = ["black>=26", "mypy>=2", "pillow>=10", "pytest>=8", "pytest-cov>=6", "ruff>=0.17"]
 
 [tool.flit.module]
 name = "thermal_printer_ble"
@@ -54,6 +54,23 @@ branch = true
 
 [tool.black]
 line-length = 100
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = [
+    "E", "W", "F",  # pycodestyle, Pyflakes
+    "I",  # import order
+    "B", "ASYNC", "LOG", "G",  # likely bugs
+    "UP", "SIM", "C4", "PERF", "PIE", "RET", "PTH",  # simpler or more modern code
+    "PT",  # pytest style
+    "RUF",
+]
+ignore = [
+    "ASYNC109",  # `timeout` parameters are part of our API
+    "PT018",  # `assert a and b` is fine, pytest shows which part failed
+]
 
 [tool.mypy]
 files = ["src", "tests"]

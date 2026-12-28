@@ -4,10 +4,10 @@ import pytest
 
 pytest.importorskip("PIL")
 
-from PIL import Image  # noqa: E402
+from PIL import Image
 
-from thermal_printer_ble import Bitmap  # noqa: E402
-from thermal_printer_ble.imaging import Dither, load, to_bitmap  # noqa: E402
+from thermal_printer_ble import Bitmap
+from thermal_printer_ble.imaging import Dither, load, to_bitmap
 
 BLACK, DARK, LIGHT, WHITE = 0, 20000, 45000, 65535
 

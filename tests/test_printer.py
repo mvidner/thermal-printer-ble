@@ -136,7 +136,7 @@ def test_too_wide_bitmap():
     async def scenario():
         await Printer(FakePrinterClient()).print(Bitmap(385, 1, bytes(49)))
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="385 dots wide"):
         run(scenario())
 
 
