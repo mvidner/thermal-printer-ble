@@ -5,8 +5,9 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
+from bleak.exc import BleakError
 
-from thermal_printer_ble import Bitmap, Printer, PrinterError, protocol
+from thermal_printer_ble import Bitmap, Printer, PrinterError, connect, protocol
 
 MAC = bytes.fromhex("260813008cb3")
 
@@ -21,16 +22,31 @@ class FakePrinterClient:
         resume_from: int = 0,
         accept_auth: bool = True,
         complete: bool = True,
+        silent: bool = False,
+        connect_error: Exception | None = None,
+        lost_at_packet: int | None = None,
     ):
         self.pause_after = pause_after
         self.resume_from = resume_from
         self.accept_auth = accept_auth
         self.complete = complete
+        self.silent = silent
+        self.connect_error = connect_error
+        self.lost_at_packet = lost_at_packet
+        self.connected = False
         self.writes: list[bytes] = []
         self.data_indices: list[int] = []
         self._callback: Callable[[Any, bytearray], None] | None = None
         self._packet_count = 0
         self._received: set[int] = set()
+
+    async def connect(self):
+        if self.connect_error:
+            raise self.connect_error
+        self.connected = True
+
+    async def disconnect(self):
+        self.connected = False
 
     async def start_notify(self, uuid, callback):
         assert uuid == protocol.NOTIFY_UUID
@@ -45,8 +61,12 @@ class FakePrinterClient:
             self._callback(None, bytearray(reply))
 
     def _respond(self, data: bytes) -> list[bytes]:
+        if self.silent:
+            return []
         if data[0] == 0x55:
             index = (data[1] << 8) | data[2]
+            if index == self.lost_at_packet:
+                raise BleakError("Not connected")
             self.data_indices.append(index)
             self._received.add(index)
             if index == self.pause_after:
@@ -137,6 +157,71 @@ def test_stall():
         await printer.print(black_rows(2), packet_interval=0, stall_timeout=0.1)
 
     with pytest.raises(PrinterError, match="stopped responding"):
+        run(scenario())
+
+
+def test_silent_printer():
+    with pytest.raises(PrinterError, match="did not respond"):
+        run(Printer(FakePrinterClient(silent=True)).handshake(timeout=0.1))
+
+
+def test_connection_lost_while_printing():
+    with pytest.raises(PrinterError, match="Not connected"):
+        print_job(FakePrinterClient(lost_at_packet=3), black_rows(20))
+
+
+def use_fake_bluetooth(
+    monkeypatch: pytest.MonkeyPatch,
+    client: FakePrinterClient,
+    scan_error: Exception | None = None,
+) -> None:
+    """Make `connect()` find `client`, or fail with `scan_error`."""
+
+    async def find_device_by_name(name, timeout):
+        if scan_error:
+            raise scan_error
+        return "a device"
+
+    monkeypatch.setattr("bleak.BleakScanner.find_device_by_name", find_device_by_name)
+    monkeypatch.setattr("thermal_printer_ble.printer.BleakClient", lambda device: client)
+
+
+async def just_connect():
+    async with connect():
+        pass
+
+
+def test_bluetooth_off(monkeypatch):
+    use_fake_bluetooth(monkeypatch, FakePrinterClient(), BleakError("adapter is off"))
+    with pytest.raises(PrinterError, match="adapter is off"):
+        run(just_connect())
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [(BleakError("no such device"), "no such device"), (TimeoutError(), "timed out")],
+)
+def test_failed_connection(monkeypatch, error, message):
+    use_fake_bluetooth(monkeypatch, FakePrinterClient(connect_error=error))
+    with pytest.raises(PrinterError, match=message):
+        run(just_connect())
+
+
+def test_disconnects_after_an_error(monkeypatch):
+    client = FakePrinterClient(accept_auth=False)
+    use_fake_bluetooth(monkeypatch, client)
+    with pytest.raises(PrinterError, match="rejected"):
+        run(just_connect())
+    assert client.writes and not client.connected
+
+
+def test_errors_in_the_callers_code_are_not_changed(monkeypatch):
+    async def scenario():
+        async with connect():
+            raise TimeoutError("not about the printer")
+
+    use_fake_bluetooth(monkeypatch, FakePrinterClient())
+    with pytest.raises(TimeoutError, match="not about the printer"):
         run(scenario())
 
 
