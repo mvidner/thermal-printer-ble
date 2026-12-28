@@ -1,4 +1,5 @@
 # Run the quality checks on every pushed branch and pull request.
+# See also weekly.yml.
 
 name: Check
 
@@ -36,17 +37,12 @@ jobs:
 
   # Only the tests: formatting and types do not depend on the system,
   # and the Windows runner may not have make
-  other-systems:
-    runs-on: ${{ matrix.os }}
+  windows:
+    runs-on: windows-latest
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # The oldest and the newest supported Python; only one on macOS,
-          # where GitHub is often short of machines
-          - {os: windows-latest, python: "3.11"}
-          - {os: windows-latest, python: "3.14"}
-          - {os: macos-latest, python: "3.14"}
+        python: ["3.11", "3.14"]  # the oldest and the newest supported
     env:
       UV_PYTHON: ${{ matrix.python }}
       UV_LOCKED: "1"
