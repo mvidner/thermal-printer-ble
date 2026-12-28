@@ -33,3 +33,20 @@ jobs:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
       - run: uv run --resolution lowest-direct pytest
+
+  # Only the tests: formatting and types do not depend on the system,
+  # and the Windows runner may not have make
+  other-systems:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+        python: ["3.11", "3.14"]  # the oldest and the newest supported
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+      UV_LOCKED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv run pytest
