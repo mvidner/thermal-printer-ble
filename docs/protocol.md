@@ -6,8 +6,8 @@ This describes how a host talks to the Tronic Mini Pocket Printer
 
 Sources:
 
-- **capture**: [`protocol/thermo-printer.btsnoop.log`](protocol/thermo-printer.btsnoop.log),
-  the official Android app printing [`protocol/font_samples.png`](protocol/font_samples.png).
+- **capture**: [`protocol/thermo-printer.btsnoop.log`](../protocol/thermo-printer.btsnoop.log),
+  the official Android app printing [`protocol/font_samples.png`](../protocol/font_samples.png).
   `tests/test_protocol.py` checks this library against it byte for byte.
 - **printer**: this library printing on a real printer.
 - **Pyrkosz**: [pyrkoszzz/tronic-pocket-printer](https://github.com/pyrkoszzz/tronic-pocket-printer),
@@ -170,7 +170,7 @@ host has to rewind. This library stops sending on pause and rewinds on resume.
 The opposite problem is worse. If packets arrive more slowly than the printer
 prints, the buffer runs dry, the printer never pauses, and the printout comes
 out garbled. With the Linux default BLE connection interval and some adapters,
-this happens after about 25 mm. See [Troubleshooting.md](Troubleshooting.md).
+this happens after about 25 mm. See [troubleshooting.md](troubleshooting.md).
 This library logs a warning when a job of 200 or more packets completes without
 a single pause.
 

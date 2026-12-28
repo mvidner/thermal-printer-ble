@@ -32,7 +32,7 @@ format with:
 ### Troubleshooting
 
 If it prints but the printout looks garbled after about 25 mm, see
-[Troubleshooting.md](https://github.com/mvidner/thermal-printer-ble/blob/main/Troubleshooting.md).
+[docs/troubleshooting.md](https://github.com/mvidner/thermal-printer-ble/blob/main/docs/troubleshooting.md).
 
 ## Features
 
@@ -45,7 +45,7 @@ That's why even the Pillow dependency is optional.
 
 ## Protocol
 
-See [Protocol.md](https://github.com/mvidner/thermal-printer-ble/blob/main/Protocol.md) for a description. The [protocol/](https://github.com/mvidner/thermal-printer-ble/tree/main/protocol)
+See [docs/protocol.md](https://github.com/mvidner/thermal-printer-ble/blob/main/docs/protocol.md) for a description. The [protocol/](https://github.com/mvidner/thermal-printer-ble/tree/main/protocol)
 directory has a btsnoop log of a communication that is the base of most of the
 findings.
 
