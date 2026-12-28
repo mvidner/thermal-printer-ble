@@ -58,7 +58,9 @@ def test_wrong_data_length():
 
 def test_pixel():
     bitmap = Bitmap(10, 3, L_SHAPE_DATA)
-    assert bitmap.pixel(0, 0) and not bitmap.pixel(1, 0) and bitmap.pixel(9, 2)
+    assert bitmap.pixel(0, 0)
+    assert not bitmap.pixel(1, 0)
+    assert bitmap.pixel(9, 2)
     with pytest.raises(IndexError):
         bitmap.pixel(10, 0)
 

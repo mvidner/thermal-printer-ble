@@ -20,7 +20,8 @@ def test_print(monkeypatch, capsys):
     assert protocol.set_density(3) in client.writes
     assert not client.connected
     output = capsys.readouterr().out
-    assert "Printing: 100%" in output and "Battery: 80%" in output
+    assert "Printing: 100%" in output
+    assert "Battery: 80%" in output
 
 
 def test_bluetooth_off(monkeypatch):

@@ -53,7 +53,8 @@ class FakePrinterClient:
         self._callback = callback
 
     async def write_gatt_char(self, uuid, data, response=False):
-        assert uuid == protocol.WRITE_UUID and not response
+        assert uuid == protocol.WRITE_UUID
+        assert not response
         assert self._callback, "start_notify must come first"
         data = bytes(data)
         self.writes.append(data)
@@ -229,7 +230,8 @@ def test_disconnects_after_an_error(monkeypatch):
     use_fake_bluetooth(monkeypatch, client)
     with pytest.raises(PrinterError, match="rejected"):
         run(just_connect())
-    assert client.writes and not client.connected
+    assert client.writes
+    assert not client.connected
 
 
 def test_errors_in_the_callers_code_are_not_changed(monkeypatch):

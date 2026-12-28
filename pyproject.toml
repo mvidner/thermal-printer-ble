@@ -69,7 +69,6 @@ select = [
 ]
 ignore = [
     "ASYNC109",  # `timeout` parameters are part of our API
-    "PT018",  # `assert a and b` is fine, pytest shows which part failed
 ]
 
 [tool.mypy]
