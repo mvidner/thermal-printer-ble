@@ -15,6 +15,8 @@ make check
 
 ## 2. Bump the version
 
+Put today's date in `CHANGELOG.md`.
+
 Edit `version` in `pyproject.toml`, then:
 
 ```sh
