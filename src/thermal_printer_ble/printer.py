@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager, contextmanager
 from typing import Any, TypeVar
 
 from bleak import BleakClient, BleakScanner
-from bleak.exc import BleakError
+from bleak.exc import BleakDBusError, BleakError
 
 from . import protocol
 from .bitmap import Bitmap
@@ -37,13 +37,21 @@ class PrinterNotFound(PrinterError):
     pass
 
 
+def _message(error: BleakError) -> str:
+    """The text of the error, without the codes that bleak puts next to it in `args`."""
+    if isinstance(error, BleakDBusError):
+        return str(error)
+    texts = [arg for arg in error.args if isinstance(arg, str)]
+    return " ".join(texts) or type(error).__name__
+
+
 @contextmanager
 def _bluetooth_errors() -> Iterator[None]:
     """Turn bleak's exceptions into PrinterError, so that callers need not know bleak."""
     try:
         yield
     except BleakError as e:
-        raise PrinterError(f"Bluetooth error: {e}") from e
+        raise PrinterError(f"Bluetooth error: {_message(e)}") from e
     except TimeoutError as e:
         raise PrinterError("The Bluetooth connection timed out") from e
 

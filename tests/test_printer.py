@@ -5,7 +5,7 @@ from collections.abc import Callable
 from typing import Any
 
 import pytest
-from bleak.exc import BleakError
+from bleak.exc import BleakDBusError, BleakError
 
 from thermal_printer_ble import Bitmap, Printer, PrinterError, connect, protocol
 
@@ -205,6 +205,23 @@ def test_failed_connection(monkeypatch, error, message):
     use_fake_bluetooth(monkeypatch, FakePrinterClient(connect_error=error))
     with pytest.raises(PrinterError, match=message):
         run(just_connect())
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        # Like BleakBluetoothNotAvailableError and BleakGATTProtocolError, not in all bleak versions
+        (BleakError("No adapters.", object()), "Bluetooth error: No adapters."),
+        (BleakError(14, "Unlikely Error"), "Bluetooth error: Unlikely Error"),
+        (BleakDBusError("org.bluez.Error", ["Busy"]), "Bluetooth error: [org.bluez.Error] Busy"),
+        (BleakError(), "Bluetooth error: BleakError"),
+    ],
+)
+def test_bluetooth_error_message(monkeypatch, error, message):
+    use_fake_bluetooth(monkeypatch, FakePrinterClient(), error)
+    with pytest.raises(PrinterError) as caught:
+        run(just_connect())
+    assert str(caught.value) == message
 
 
 def test_disconnects_after_an_error(monkeypatch):
