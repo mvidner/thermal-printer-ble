@@ -35,7 +35,10 @@ def main(argv: list[str] | None = None) -> None:
     print(f"{bitmap.width}x{bitmap.height} dots, {bitmap.height / DOTS_PER_MM:.0f} mm of paper")
 
     if args.preview:
-        _save(bitmap, args.preview)
+        try:
+            _save(bitmap, args.preview)
+        except (OSError, ValueError) as e:
+            sys.exit(f"{args.preview}: {e}")
         print(f"Preview saved to {args.preview}")
         return
 
@@ -81,7 +84,9 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     )
     parser.add_argument("--feed", type=int, default=0, help="extra blank paper after printing")
     parser.add_argument(
-        "--preview", metavar="FILE", help="save what would be printed (.pbm, or any format with Pillow) and exit"
+        "--preview",
+        metavar="FILE",
+        help="save what would be printed (.pbm, or any format with Pillow) and exit",
     )
     parser.add_argument(
         "--packet-interval",
@@ -99,9 +104,13 @@ def _load(path: str, dither: str) -> Bitmap:
     if data[:2] in (b"P1", b"P4"):
         bitmap = Bitmap.from_pbm(data)
         if bitmap.width > PRINT_WIDTH:
-            raise ValueError(f"PBM image is {bitmap.width} dots wide, the printer has {PRINT_WIDTH}")
+            raise ValueError(
+                f"PBM image is {bitmap.width} dots wide, the printer has {PRINT_WIDTH}"
+            )
         return bitmap
-    imaging = _import_imaging()
+    _require_pillow()
+    from . import imaging
+
     return imaging.load(io.BytesIO(data), imaging.Dither(dither))
 
 
@@ -109,17 +118,18 @@ def _save(bitmap: Bitmap, path: str) -> None:
     if path.lower().endswith(".pbm"):
         Path(path).write_bytes(bitmap.to_pbm())
     else:
-        _import_imaging().to_pil(bitmap).save(path)
-
-
-def _import_imaging():  # noqa: ANN202 - the module type is not nameable without Pillow
-    try:
+        _require_pillow()
         from . import imaging
-    except ModuleNotFoundError as e:
-        if e.name != "PIL":
-            raise
+
+        imaging.to_pil(bitmap).save(path)
+
+
+def _require_pillow() -> None:
+    """Exit with a hint if Pillow, which the `imaging` module needs, is not installed."""
+    try:
+        import PIL  # noqa: F401
+    except ModuleNotFoundError:
         sys.exit(PILLOW_HINT)
-    return imaging
 
 
 async def _print(bitmap: Bitmap, density: int | None, feed: int, packet_interval: float) -> None:

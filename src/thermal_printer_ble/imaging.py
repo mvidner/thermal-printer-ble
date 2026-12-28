@@ -16,7 +16,9 @@ class Dither(enum.Enum):
     TEXT = "text"  # plain threshold, for sharp edges
 
 
-def to_bitmap(image: Image.Image, dither: Dither = Dither.PHOTO, width: int = PRINT_WIDTH) -> Bitmap:
+def to_bitmap(
+    image: Image.Image, dither: Dither = Dither.PHOTO, width: int = PRINT_WIDTH
+) -> Bitmap:
     """Scale an image to `width` (up or down), then reduce it to black and white."""
     gray = _flatten(ImageOps.exif_transpose(image))
     if gray.width != width:
@@ -43,6 +45,11 @@ def to_pil(bitmap: Bitmap) -> Image.Image:
 
 def _flatten(image: Image.Image) -> Image.Image:
     """Grayscale, with any transparency put on white paper."""
+    if image.mode.startswith("I"):
+        # 16-bit gray. Pillow's convert("L") would clip the values, not scale them
+        image = image.convert("I").point(lambda v: v / 257).convert("L")
+        if "transparency" in image.info:
+            image.info["transparency"] //= 257
     if image.mode in ("RGBA", "LA", "PA") or "transparency" in image.info:
         rgba = image.convert("RGBA")
         image = Image.alpha_composite(Image.new("RGBA", rgba.size, "white"), rgba)

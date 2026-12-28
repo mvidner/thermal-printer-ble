@@ -113,7 +113,7 @@ def _header_tokens(data: bytes, pos: int, count: int) -> tuple[list[bytes], int]
 
     Return the tokens and the position just after the last one.
     """
-    tokens = []
+    tokens: list[bytes] = []
     while len(tokens) < count:
         while pos < len(data):
             if data[pos] in _WHITESPACE:

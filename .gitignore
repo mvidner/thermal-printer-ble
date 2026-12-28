@@ -3,3 +3,7 @@
 __pycache__/
 .pytest_cache/
 dist/
+.coverage
+.mypy_cache/
+htmlcov/
+.ruff_cache/

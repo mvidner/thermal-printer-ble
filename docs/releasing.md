@@ -7,7 +7,15 @@ the package to TestPyPI and PyPI.
 - PyPI: only those where the version is purely numeric (without "beta", "rc"...),
   needs manual approval on GH.
 
-## 1. Bump the version
+## 1. Run the quality checks
+
+```sh
+make check
+```
+
+## 2. Bump the version
+
+Put today's date in `CHANGELOG.md`.
 
 Edit `version` in `pyproject.toml`, then:
 
@@ -16,10 +24,10 @@ uv lock
 git commit -am "Version X.Y.Z"
 ```
 
-## 2. Optional: rehearse on TestPyPI
+## 3. Optional: rehearse on TestPyPI
 
-The tag must match the version in `pyproject.toml`: do step 1 with
-`X.Y.ZrcN` first, rehearse, then do step 1 again with `X.Y.Z`.
+The tag must match the version in `pyproject.toml`: do step 2 with
+`X.Y.ZrcN` first, rehearse, then do step 2 again with `X.Y.Z`.
 Tags with a pre-release suffix go only to TestPyPI.
 
 ```sh
@@ -29,7 +37,7 @@ uvx --index https://test.pypi.org/simple/ --index-strategy unsafe-best-match \
     --with pillow --from 'thermal-printer-ble==X.Y.ZrcN' thermal-printer-ble image.png
 ```
 
-## 3. Release
+## 4. Release
 
 ```sh
 git tag vX.Y.Z && git push origin main vX.Y.Z

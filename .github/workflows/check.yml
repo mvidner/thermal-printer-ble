@@ -1,0 +1,52 @@
+# Run the quality checks on every pushed branch and pull request.
+# See also weekly.yml.
+
+name: Check
+
+on:
+  push:
+    branches: ["**"]  # not tags: release.yml runs the tests for those
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13", "3.14"]
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+      UV_LOCKED: "1"  # fail on a stale uv.lock
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: make check
+
+  oldest-dependencies:
+    runs-on: ubuntu-latest
+    env:
+      UV_PYTHON: "3.11"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv run --resolution lowest-direct pytest
+
+  # Only the tests: formatting and types do not depend on the system,
+  # and the Windows runner may not have make
+  windows:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.14"]  # the oldest and the newest supported
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+      UV_LOCKED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv run pytest

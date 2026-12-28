@@ -3,11 +3,12 @@
 import asyncio
 import logging
 import os
-from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager
+from collections.abc import AsyncIterator, Callable, Iterator
+from contextlib import asynccontextmanager, contextmanager
 from typing import Any, TypeVar
 
 from bleak import BleakClient, BleakScanner
+from bleak.exc import BleakDBusError, BleakError
 
 from . import protocol
 from .bitmap import Bitmap
@@ -24,16 +25,36 @@ SLOW_LINK_PACKETS = 200
 SLOW_LINK_WARNING = (
     "The printer never paused the transfer, so the Bluetooth link was probably "
     "slower than printing, and the printout may be garbled. "
-    "On Linux, try a shorter connection interval; see the README."
+    "On Linux, try a shorter connection interval; see "
+    "https://github.com/mvidner/thermal-printer-ble/blob/main/docs/troubleshooting.md"
 )
 
 
 class PrinterError(Exception):
-    pass
+    """Printing failed, on the printer's side or in the Bluetooth connection."""
 
 
 class PrinterNotFound(PrinterError):
     pass
+
+
+def _message(error: BleakError) -> str:
+    """The text of the error, without the codes that bleak puts next to it in `args`."""
+    if isinstance(error, BleakDBusError):
+        return str(error)
+    texts = [arg for arg in error.args if isinstance(arg, str)]
+    return " ".join(texts) or type(error).__name__
+
+
+@contextmanager
+def _bluetooth_errors() -> Iterator[None]:
+    """Turn bleak's exceptions into PrinterError, so that callers need not know bleak."""
+    try:
+        yield
+    except BleakError as e:
+        raise PrinterError(f"Bluetooth error: {_message(e)}") from e
+    except TimeoutError as e:
+        raise PrinterError("The Bluetooth connection timed out") from e
 
 
 class Printer:
@@ -51,7 +72,8 @@ class Printer:
 
     async def handshake(self, timeout: float = 5.0) -> None:
         """Subscribe to notifications and authenticate. Needed before anything else."""
-        await self._client.start_notify(protocol.NOTIFY_UUID, self._on_notify)
+        with _bluetooth_errors():
+            await self._client.start_notify(protocol.NOTIFY_UUID, self._on_notify)
         await self._write(protocol.info_request())
         info = await self._expect(protocol.DeviceInfo, timeout)
         self._payload_size = info.payload_size
@@ -92,7 +114,9 @@ class Printer:
         `progress(sent, total)` is called after each data packet.
         """
         if bitmap.width > protocol.PRINT_WIDTH:
-            raise ValueError(f"bitmap is {bitmap.width} dots wide, the maximum is {protocol.PRINT_WIDTH}")
+            raise ValueError(
+                f"bitmap is {bitmap.width} dots wide, the maximum is {protocol.PRINT_WIDTH}"
+            )
         bitmap = bitmap.padded(protocol.PRINT_WIDTH)
         packets = protocol.data_packets(bitmap, self._payload_size)
         count = len(packets)
@@ -135,7 +159,8 @@ class Printer:
 
     async def _write(self, data: bytes) -> None:
         log.debug("-> %s", data.hex())
-        await self._client.write_gatt_char(protocol.WRITE_UUID, data, response=False)
+        with _bluetooth_errors():
+            await self._client.write_gatt_char(protocol.WRITE_UUID, data, response=False)
 
     def _on_notify(self, _characteristic: Any, data: bytearray) -> None:
         log.debug("<- %s", data.hex())
@@ -150,12 +175,15 @@ class Printer:
             self._notifications.put_nowait(notification)
 
     async def _expect(self, kind: type[T], timeout: float) -> T:
-        async with asyncio.timeout(timeout):
-            while True:
-                notification = await self._notifications.get()
-                if isinstance(notification, kind):
-                    return notification
-                log.debug("Ignoring %r while waiting for %s", notification, kind.__name__)
+        try:
+            async with asyncio.timeout(timeout):
+                while True:
+                    notification = await self._notifications.get()
+                    if isinstance(notification, kind):
+                        return notification
+                    log.debug("Ignoring %r while waiting for %s", notification, kind.__name__)
+        except TimeoutError:
+            raise PrinterError("The printer did not respond") from None
 
     def _drain(self) -> list[protocol.Notification]:
         received = []
@@ -169,13 +197,22 @@ async def connect(
     name: str = protocol.DEVICE_NAME, *, scan_timeout: float = 20.0, timeout: float = 5.0
 ) -> AsyncIterator[Printer]:
     """Find the printer by its Bluetooth name, connect, and authenticate."""
-    device = await BleakScanner.find_device_by_name(name, timeout=scan_timeout)
+    with _bluetooth_errors():
+        device = await BleakScanner.find_device_by_name(name, timeout=scan_timeout)
     if device is None:
         raise PrinterNotFound(
-            f"No printer named {name!r} found. Is it switched on, and is the phone app disconnected?"
+            f"No printer named {name!r} found. "
+            "Is it switched on, and is the phone app disconnected?"
         )
-    async with BleakClient(device) as client:
+    # Not `async with client`, to tell its errors from those in the caller's code
+    client = BleakClient(device)
+    with _bluetooth_errors():
+        await client.connect()
+    try:
         printer = Printer(client)
         await printer.handshake(timeout)
         yield printer
         await asyncio.sleep(1)  # let the last writes go out before disconnecting
+    finally:
+        with _bluetooth_errors():
+            await client.disconnect()
