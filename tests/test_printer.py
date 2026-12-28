@@ -256,6 +256,7 @@ def print_job(client: FakePrinterClient, bitmap: Bitmap) -> None:
 def test_long_job_without_pause_warns_about_slow_link(caplog):
     print_job(FakePrinterClient(), black_rows(400))  # 200 packets
     assert "never paused" in caplog.text
+    assert "/docs/troubleshooting.md" in caplog.text
 
 
 def test_long_job_with_pause_does_not_warn(caplog):

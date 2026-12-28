@@ -25,7 +25,8 @@ SLOW_LINK_PACKETS = 200
 SLOW_LINK_WARNING = (
     "The printer never paused the transfer, so the Bluetooth link was probably "
     "slower than printing, and the printout may be garbled. "
-    "On Linux, try a shorter connection interval; see the README."
+    "On Linux, try a shorter connection interval; see "
+    "https://github.com/mvidner/thermal-printer-ble/blob/main/docs/troubleshooting.md"
 )
 
 
