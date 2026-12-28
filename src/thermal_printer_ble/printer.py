@@ -92,7 +92,9 @@ class Printer:
         `progress(sent, total)` is called after each data packet.
         """
         if bitmap.width > protocol.PRINT_WIDTH:
-            raise ValueError(f"bitmap is {bitmap.width} dots wide, the maximum is {protocol.PRINT_WIDTH}")
+            raise ValueError(
+                f"bitmap is {bitmap.width} dots wide, the maximum is {protocol.PRINT_WIDTH}"
+            )
         bitmap = bitmap.padded(protocol.PRINT_WIDTH)
         packets = protocol.data_packets(bitmap, self._payload_size)
         count = len(packets)

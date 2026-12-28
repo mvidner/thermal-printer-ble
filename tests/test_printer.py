@@ -84,7 +84,9 @@ def test_print_with_pause_and_resend():
     async def scenario():
         printer = Printer(client)
         await printer.handshake(timeout=1)
-        await printer.print(black_rows(20), packet_interval=0, progress=lambda s, t: progress.append(s))
+        await printer.print(
+            black_rows(20), packet_interval=0, progress=lambda s, t: progress.append(s)
+        )
         return printer
 
     printer = run(scenario())

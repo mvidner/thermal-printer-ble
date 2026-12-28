@@ -16,7 +16,9 @@ class Dither(enum.Enum):
     TEXT = "text"  # plain threshold, for sharp edges
 
 
-def to_bitmap(image: Image.Image, dither: Dither = Dither.PHOTO, width: int = PRINT_WIDTH) -> Bitmap:
+def to_bitmap(
+    image: Image.Image, dither: Dither = Dither.PHOTO, width: int = PRINT_WIDTH
+) -> Bitmap:
     """Scale an image to `width` (up or down), then reduce it to black and white."""
     gray = _flatten(ImageOps.exif_transpose(image))
     if gray.width != width:

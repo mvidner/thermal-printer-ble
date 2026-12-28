@@ -61,7 +61,11 @@ def test_print_job_matches_official_app(capture):
     # The app adds 16 blank rows on top and some at the bottom
     row = image.row_bytes
     top, total_rows = 16, 592
-    sent = Bitmap(384, total_rows, bytes(top * row) + image.data + bytes((total_rows - top - image.height) * row))
+    sent = Bitmap(
+        384,
+        total_rows,
+        bytes(top * row) + image.data + bytes((total_rows - top - image.height) * row),
+    )
 
     packets = protocol.data_packets(sent)
     captured = {(w[1] << 8) | w[2]: w for w in writes if w[0] == 0x55}

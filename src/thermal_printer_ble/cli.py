@@ -81,7 +81,9 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     )
     parser.add_argument("--feed", type=int, default=0, help="extra blank paper after printing")
     parser.add_argument(
-        "--preview", metavar="FILE", help="save what would be printed (.pbm, or any format with Pillow) and exit"
+        "--preview",
+        metavar="FILE",
+        help="save what would be printed (.pbm, or any format with Pillow) and exit",
     )
     parser.add_argument(
         "--packet-interval",
@@ -99,7 +101,9 @@ def _load(path: str, dither: str) -> Bitmap:
     if data[:2] in (b"P1", b"P4"):
         bitmap = Bitmap.from_pbm(data)
         if bitmap.width > PRINT_WIDTH:
-            raise ValueError(f"PBM image is {bitmap.width} dots wide, the printer has {PRINT_WIDTH}")
+            raise ValueError(
+                f"PBM image is {bitmap.width} dots wide, the printer has {PRINT_WIDTH}"
+            )
         return bitmap
     imaging = _import_imaging()
     return imaging.load(io.BytesIO(data), imaging.Dither(dither))
