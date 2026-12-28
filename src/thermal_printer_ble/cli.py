@@ -35,7 +35,10 @@ def main(argv: list[str] | None = None) -> None:
     print(f"{bitmap.width}x{bitmap.height} dots, {bitmap.height / DOTS_PER_MM:.0f} mm of paper")
 
     if args.preview:
-        _save(bitmap, args.preview)
+        try:
+            _save(bitmap, args.preview)
+        except (OSError, ValueError) as e:
+            sys.exit(f"{args.preview}: {e}")
         print(f"Preview saved to {args.preview}")
         return
 
